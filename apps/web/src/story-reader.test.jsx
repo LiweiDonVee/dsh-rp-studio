@@ -76,6 +76,19 @@ describe('recent story reader', () => {
     expect(remembered).toHaveBeenCalledExactlyOnceWith('story')
   })
 
+  it('renders a replacement of the same length in an existing legacy message', async () => {
+    const h = fixture()
+    h.actions.readingPage = false
+    const message = { ...h.detail.messages.at(-1), text: '船夫读信。' }
+    const detail = { ...h.detail, messages: [message] }
+    const view = mount(h, { detail })
+    await screen.findByText('船夫读信。')
+    const updated = { ...detail, messages: [{ ...message, text: '旅人看海。' }] }
+    view.rerender(<StoryReader sessionId="story" detail={updated} client={h.client} streaming={{}} narrativeRevision="same" />)
+    expect(screen.getByText('旅人看海。')).toBeTruthy()
+    expect(screen.queryByText('船夫读信。')).toBeNull()
+  })
+
   it.each(['empty', 'player', 'streaming', 'cancelled', 'other-session'])('does not remember %s content as current confirmed reading', async kind => {
     const h = fixture(), remembered = vi.fn()
     h.detail.messages = kind === 'empty' ? [] : [{ id: 'prose', role: kind === 'player' ? 'player' : 'gm', text: '屏幕中的文字。', status: ['streaming', 'cancelled'].includes(kind) ? kind : 'complete' }]
@@ -152,7 +165,7 @@ describe('recent story reader', () => {
     expect(reader.contains(panel)).toBe(false)
     expect(panel.parentElement).toBe(reader.parentElement)
     expect(panel).toHaveAttribute('data-rp-tool-presentation', 'turn-13')
-    expect(prose.firstElementChild).toHaveClass('rp-reading-actions')
+    expect(within(prose).getByRole('group', { name: '本轮操作' })).toBeTruthy()
     expect(reader.scrollTop).toBe(4800)
     expect(h.calls.find(call => call.name === 'turnDetails').input.basedOn).toEqual(ref(13))
     fireEvent.click(within(panel).getByRole('button', { name: '其他写法' }))
@@ -261,6 +274,7 @@ describe('recent story reader', () => {
 
   it('explicitly generates a writer candidate, previews it, and adopts with current narrative and draft CAS', async () => {
     const h = fixture(), adopted = vi.fn(), view = mount(h, { onAdopt: adopted })
+    h.handlers.drafts = async () => ({ drafts: [{ id: 'first-draft', basedOn: ref(20), version: 1, kind: 'manual', status: 'draft', text: '先前留下的写法。' }] })
     await waitFor(() => expect(view.container.querySelectorAll('[data-rp-reading-presentation]')).toHaveLength(8))
     fireEvent.click(card(view, 20).getByRole('button', { name: '其他写法' }))
     const generate = await screen.findByRole('button', { name: '生成候选稿' })
@@ -270,6 +284,11 @@ describe('recent story reader', () => {
     fireEvent.click(generate)
     await screen.findByText('候选稿全文。')
     expect(h.calls.find(call => call.name === 'createDraft').input).toEqual({ sessionId: 'story', basedOn: ref(20), kind: 'writer', instruction: '保留雨声' })
+    fireEvent.click(screen.getByRole('button', { name: '上一份候选稿' }))
+    expect(screen.getByText('先前留下的写法。')).toBeTruthy()
+    expect(screen.getByText('已确认正文 20。')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '下一份候选稿' }))
+    expect(screen.getByText('候选稿全文。')).toBeTruthy()
     expect(h.calls.some(call => call.name === 'adoptDraft')).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '明确采用' }))
     await waitFor(() => expect(adopted).toHaveBeenCalledOnce())

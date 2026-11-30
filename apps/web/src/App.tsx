@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { Card, PromptSession, PublicGameState, SessionSummary, TranscriptMessage } from '@dsh-rp/protocol'
 import {
   Activity,
@@ -88,6 +88,7 @@ function IconButton(props: {
   onClick?: () => void
   disabled?: boolean
   active?: boolean
+  expanded?: boolean
   tone?: 'normal' | 'danger' | 'accent'
   type?: 'button' | 'submit'
   className?: string
@@ -97,6 +98,7 @@ function IconButton(props: {
     <button
       aria-label={props.label}
       aria-pressed={props.active}
+      aria-expanded={props.expanded}
       className={`icon-button tone-${props.tone ?? 'normal'} ${props.className ?? ''}`}
       disabled={props.disabled}
       onClick={props.onClick}
@@ -146,7 +148,6 @@ function CardArtwork({ card, compact = false }: { card: Card; compact?: boolean 
       {card.kind === 'template'
         ? <Boxes aria-label="运行时基础模板" size={compact ? 26 : 42} strokeWidth={1.5} />
         : <img src={`/cards/${card.art}.webp`} alt={`${card.title}世界档案`} />}
-      <span aria-hidden="true" className="art-index">{card.id === 'sample-world' ? 'ZW' : 'RP'}</span>
     </div>
   )
 }
@@ -158,23 +159,20 @@ function CampaignRail(props: {
   connected: boolean
   onCreate(cardId: string): void
   onSelect(sessionId: string): void
-  mobile?: boolean
 }) {
   return (
-    <aside className={`campaign-rail ${props.mobile ? 'is-mobile' : ''}`} aria-label="世界与会话">
+    <aside className="campaign-rail" aria-label="世界与会话">
       <header className="studio-brand">
         <div className="brand-mark" aria-hidden="true"><Archive size={18} /></div>
         <div>
-          <strong>DSH RP</strong>
-          <span>叙事档案室</span>
+          <strong>世界与会话</strong>
         </div>
         <span className={`connection-lamp ${props.connected ? 'is-online' : ''}`} title={props.connected ? '事件流已连接' : '事件流未连接'} />
       </header>
 
-      <section className="rail-section" aria-labelledby={props.mobile ? 'mobile-card-heading' : 'card-heading'}>
+      <section className="rail-section" aria-labelledby="card-heading">
         <div className="section-kicker">
-          <span id={props.mobile ? 'mobile-card-heading' : 'card-heading'}>世界档案</span>
-          <span>{String(props.cards.length).padStart(2, '0')}</span>
+          <span id="card-heading">角色与开局</span>
         </div>
         <div className="card-roster">
           {props.cards.map(card => (
@@ -191,10 +189,9 @@ function CampaignRail(props: {
         </div>
       </section>
 
-      <section className="rail-section session-section" aria-labelledby={props.mobile ? 'mobile-session-heading' : 'session-heading'}>
+      <section className="rail-section session-section" aria-labelledby="session-heading">
         <div className="section-kicker">
-          <span id={props.mobile ? 'mobile-session-heading' : 'session-heading'}>进行中的档案</span>
-          <span>{String(props.sessions.length).padStart(2, '0')}</span>
+          <span id="session-heading">故事档案</span>
         </div>
         <nav className="session-list" aria-label="RP 会话">
           {props.sessions.map(session => (
@@ -217,10 +214,6 @@ function CampaignRail(props: {
         </nav>
       </section>
 
-      <footer className="rail-footer">
-        <ShieldCheck aria-hidden="true" size={15} />
-        <span>PLAYER-SAFE PROJECTION</span>
-      </footer>
     </aside>
   )
 }
@@ -229,7 +222,6 @@ function EmptyStage({ cards, onCreate }: { cards: Card[]; onCreate(cardId: strin
   return (
     <main className="empty-stage">
       <div className="empty-stage-heading">
-        <span>ARCHIVE / SELECT</span>
         <h1>选择世界档案</h1>
       </div>
       <div className="empty-card-grid">
@@ -258,17 +250,14 @@ function EmptyStage({ cards, onCreate }: { cards: Card[]; onCreate(cardId: strin
   )
 }
 
-function NarrativeMessage({ message, card }: { message: TranscriptMessage; card: Card }) {
-  const roleLabel = message.role === 'player' ? '玩家' : message.role === 'gm' ? 'GM' : '系统'
+function ChatMessage(props: { role: TranscriptMessage['role']; name: string; messageId?: string; time?: number; streaming?: boolean; children: ReactNode }) {
   return (
-    <article className={`narrative-message role-${message.role}`} data-message-id={message.id}>
-      <header>
-        <span>{roleLabel}</span>
-        <time>{formatUpdatedAt(message.createdAt)}</time>
-      </header>
-      {message.role === 'player'
-        ? <p className="player-prose">{message.text}</p>
-        : <RenderedNarrative text={message.text} char={card.title} />}
+    <article className={`narrative-message role-${props.role}`} data-message-id={props.messageId}>
+      <span className="chat-avatar" aria-hidden="true">{Array.from(props.name.trim())[0]?.toLocaleUpperCase() || '·'}</span>
+      <div className="chat-message-body">
+        <header><strong>{props.name}</strong>{props.time !== undefined && <time>{formatUpdatedAt(props.time)}</time>}{props.streaming && <span className="live-label"><Radio aria-hidden="true" size={12} /> 正在写作</span>}</header>
+        {props.children}
+      </div>
     </article>
   )
 }
@@ -280,21 +269,29 @@ function Transcript(props: {
   blank: boolean
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const [newer, setNewer] = useState(false)
   const streamText = Object.values(props.streaming).join('')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = scrollRef.current
-    if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' })
+    if (element && follow.current) element.scrollTop = element.scrollHeight
+    else setNewer(true)
   }, [props.messages.length, streamText])
 
   return (
-    <div className="transcript-scroll" ref={scrollRef}>
+    <div className="transcript-scroll" ref={scrollRef} onScroll={event => {
+      const element = event.currentTarget
+      follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+      if (follow.current) setNewer(false)
+    }}>
       <div className="transcript" aria-live="polite">
-        {props.messages.map(message => <NarrativeMessage card={props.card} key={message.id} message={message} />)}
+        {props.messages.map(message => <ChatMessage role={message.role} name={message.role === 'player' ? props.card.protagonist : message.role === 'gm' ? '叙事' : '系统'} key={message.id} messageId={message.id} time={message.createdAt}>
+          {message.role === 'player' ? <p className="player-prose">{message.text}</p> : <RenderedNarrative text={message.text} char={props.card.title} />}
+        </ChatMessage>)}
         {Object.entries(props.streaming).map(([id, text]) => (
-          <article className="narrative-message role-gm is-streaming" key={id}>
-            <header><span>GM</span><span className="live-label"><Radio aria-hidden="true" size={12} /> LIVE</span></header>
+          <ChatMessage role="gm" name="叙事" key={id} streaming>
             <RenderedNarrative text={text} char={props.card.title} streaming />
-          </article>
+          </ChatMessage>
         ))}
         {props.messages.length === 0 && !streamText ? (
           <div className="blank-transcript">
@@ -303,6 +300,11 @@ function Transcript(props: {
             <span>{props.card.world}</span>
           </div>
         ) : null}
+        {newer && <button type="button" className="command-button transcript-tail" onClick={() => {
+          follow.current = true
+          if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+          setNewer(false)
+        }}>回到最新正文</button>}
       </div>
     </div>
   )
@@ -312,11 +314,24 @@ function Composer(props: {
   running: boolean
   promptBusy: boolean
   sessionId: string
+  canRollback: boolean
+  autoplay: boolean
   onSend(text: string): Promise<void>
   onCancel(): Promise<void>
+  onRollback(): void
+  onFork(): void
+  onAutoplay(): void
 }) {
   const [draft, setDraft] = useState('')
-  useEffect(() => setDraft(''), [props.sessionId])
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const options = useRef<HTMLDivElement>(null)
+  useEffect(() => { setDraft(''); setOptionsOpen(false) }, [props.sessionId])
+  useEffect(() => {
+    if (!optionsOpen) return
+    const closeOutside = (event: PointerEvent) => { if (event.target instanceof Node && !options.current?.contains(event.target)) setOptionsOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [optionsOpen])
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault()
@@ -326,21 +341,38 @@ function Composer(props: {
     void props.onSend(text)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault()
       submit()
     }
   }
 
   return (
+    <footer className="composer-dock">
     <form className="composer" onSubmit={submit}>
+      <div className="composer-options" ref={options} onKeyDown={event => {
+        if (event.key !== 'Escape' || !optionsOpen) return
+        event.preventDefault()
+        setOptionsOpen(false)
+        options.current?.querySelector('button')?.focus()
+      }}>
+        <IconButton icon={Menu} label="行动选项" expanded={optionsOpen} onClick={() => setOptionsOpen(value => !value)} />
+        {optionsOpen && <div className="composer-options-panel" role="region" aria-label="行动选项">
+          <button type="button" disabled={props.running || !props.canRollback} onClick={() => { setOptionsOpen(false); props.onRollback() }}><RotateCcw aria-hidden="true" size={16} /> 回退上一轮</button>
+          <button type="button" disabled={props.running} onClick={() => { setOptionsOpen(false); props.onFork() }}><GitFork aria-hidden="true" size={16} /> 从当前档案创建分支</button>
+          <button type="button" disabled={props.running} onClick={() => { setOptionsOpen(false); props.onAutoplay() }}>
+            {props.autoplay ? <CircleStop aria-hidden="true" size={16} /> : <Play aria-hidden="true" size={16} />}
+            {props.autoplay ? '管理自动续跑' : '启动自动续跑'}
+          </button>
+        </div>}
+      </div>
       <textarea
         aria-label="玩家行动"
-        disabled={props.running || props.promptBusy}
+        disabled={props.promptBusy}
         maxLength={20_000}
         onChange={event => setDraft(event.target.value)}
         onKeyDown={onKeyDown}
-        placeholder={props.running ? 'GM 正在推进本轮…' : props.promptBusy ? '正在应用叙事方法…' : '写下你的行动…'}
+        placeholder={props.promptBusy ? '正在应用叙事方法…' : '写下你的行动…'}
         rows={2}
         value={draft}
       />
@@ -348,45 +380,31 @@ function Composer(props: {
         ? <IconButton className="composer-submit" icon={Square} label="停止当前回合" onClick={() => void props.onCancel()} tone="danger" />
         : <IconButton className="composer-submit" disabled={props.promptBusy || !draft.trim()} icon={Send} label="发送行动" tone="accent" type="submit" />}
     </form>
+    </footer>
   )
 }
 
 function StoryHeader(props: {
-  card: Card
-  title: string
+  title: string | undefined
   connected: boolean
-  running: boolean
-  canRollback: boolean
-  autoplay: boolean
+  running: boolean | undefined
+  sheet: 'campaigns' | 'inspector' | null
   onCampaigns(): void
   onInspector(): void
-  onRollback(): void
-  onFork(): void
-  onAutoplay(): void
   onProduct(): void
 }) {
   return (
-    <header className="story-header" data-accent={props.card.accent}>
-      <div className="mobile-header-button">
-        <IconButton icon={Menu} label="打开世界与会话" onClick={props.onCampaigns} />
-      </div>
-      <div className="story-title">
-        <span>{props.card.world}</span>
-        <h1>{props.title}</h1>
-      </div>
-      <div className="story-actions">
-        <span className={`stream-state ${props.connected ? 'is-connected' : ''}`} title={props.connected ? '事件流已连接' : '事件流未连接'}>
-          <Radio aria-hidden="true" size={14} />
-          <span>{props.connected ? 'LIVE' : 'OFFLINE'}</span>
-        </span>
-        <IconButton disabled={props.running || !props.canRollback} icon={RotateCcw} label="回退上一轮" onClick={props.onRollback} />
-        <IconButton disabled={props.running} icon={GitFork} label="从当前档案创建分支" onClick={props.onFork} />
+    <header className="story-header">
+      <nav className="story-actions" aria-label="RP 工作区">
         <IconButton icon={Settings2} label="打开产品管理" onClick={props.onProduct} />
-        <IconButton active={props.autoplay} disabled={props.running} icon={props.autoplay ? CircleStop : Play} label={props.autoplay ? '管理自动续跑' : '启动自动续跑'} onClick={props.onAutoplay} tone={props.autoplay ? 'danger' : 'accent'} />
-      </div>
-      <div className="mobile-header-button">
-        <IconButton icon={PanelRight} label="打开公开状态" onClick={props.onInspector} />
-      </div>
+        <span className="story-toolbar-divider" />
+        <IconButton icon={PanelRight} label="打开公开状态" onClick={props.onInspector} expanded={props.sheet === 'inspector'} disabled={!props.title} />
+        <IconButton icon={Archive} label="打开世界与会话" onClick={props.onCampaigns} expanded={props.sheet === 'campaigns'} />
+      </nav>
+      {props.title && <div className="story-title">
+        <h1 title={props.title}>{props.title}</h1>
+        <span className={`stream-state ${props.connected ? 'is-connected' : ''}`}><Radio aria-hidden="true" size={14} />{props.running ? '正在演绎…' : props.connected ? '故事已同步' : '正在重连…'}</span>
+      </div>}
     </header>
   )
 }
@@ -566,7 +584,6 @@ function InspectorPanel(props: {
   onPromptProfile(profileId: string, checked: boolean): void
   onPromptApply(): void
   onPromptReset(): void
-  mobile?: boolean
 }) {
   const protagonist = props.state.protagonist
   const relationships = props.state.relationships.map(item => item as UnknownRecord)
@@ -583,11 +600,10 @@ function InspectorPanel(props: {
     { id: 'methods', label: '方法', icon: SlidersHorizontal },
   ]
   return (
-    <aside className={`inspector ${props.mobile ? 'is-mobile' : ''}`} aria-label="公开状态">
+    <aside className="inspector" aria-label="公开状态">
       <div className="inspector-cover">
         <CardArtwork card={props.card} />
         <div>
-          <span>ACTIVE DOSSIER</span>
           <strong>{props.card.protagonist}</strong>
           <small>{props.card.world}</small>
         </div>
@@ -690,13 +706,13 @@ function InspectorPanel(props: {
   )
 }
 
-function MobileSheet(props: { open: boolean; side: 'left' | 'right'; label: string; onClose(): void; children: ReactNode }) {
+function TavernSheet(props: { open: boolean; side: 'left' | 'right'; label: string; onClose(): void; children: ReactNode }) {
   const panelRef = useRef<HTMLElement>(null)
   useModalFocus(props.open, panelRef, props.onClose)
   if (!props.open) return null
   return (
     <div className="sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) props.onClose() }}>
-      <section aria-label={props.label} aria-modal="true" className={`mobile-sheet from-${props.side}`} ref={panelRef} role="dialog">
+      <section aria-label={props.label} aria-modal="true" className={`tavern-sheet from-${props.side}`} ref={panelRef} role="dialog">
         <IconButton className="sheet-close" icon={X} label={`关闭${props.label}`} onClick={props.onClose} />
         {props.children}
       </section>
@@ -720,45 +736,37 @@ export function App() {
   const studio = useStudio()
   const [autoplayOpen, setAutoplayOpen] = useState(false)
   useEffect(() => { void studio.load() }, [studio.load])
-  useEffect(() => {
-    document.body.dataset.sheetOpen = studio.sheet ? 'true' : 'false'
-    return () => { delete document.body.dataset.sheetOpen }
-  }, [studio.sheet])
 
   const current = studio.current
   const sortedSessions = useMemo(() => [...studio.sessions].sort((a, b) => b.updatedAt - a.updatedAt), [studio.sessions])
-  const rail = (
-    <CampaignRail
-      cards={studio.cards}
-      connected={studio.connected}
-      currentId={current?.session.id}
-      onCreate={cardId => void studio.createCampaign(cardId)}
-      onSelect={sessionId => void studio.selectSession(sessionId)}
-      sessions={sortedSessions}
-    />
-  )
 
   return (
     <div className="studio-shell">
-      <div className="desktop-rail">{rail}</div>
+      <StoryHeader
+        title={current?.session.title}
+        running={current?.session.running}
+        connected={studio.connected}
+        sheet={studio.sheet}
+        onCampaigns={() => studio.setSheet(studio.sheet === 'campaigns' ? null : 'campaigns')}
+        onInspector={() => studio.setSheet(studio.sheet === 'inspector' ? null : 'inspector')}
+        onProduct={() => { window.location.href = current ? `/product?sessionId=${encodeURIComponent(current.session.id)}` : '/product' }}
+      />
+      <div className="tavern-stage">
       {studio.loading && !current && studio.cards.length === 0 ? <LoadingStage /> : current ? (
         <main className="story-workspace">
-          <StoryHeader
+          <Transcript key={current.session.id} blank={current.session.blank} card={current.card} messages={current.messages} streaming={studio.streaming} />
+          <Composer
             autoplay={current.state.driver?.armed === true}
             canRollback={current.state.checkpoints.canRollback}
-            card={current.card}
-            connected={studio.connected}
-            onAutoplay={() => setAutoplayOpen(value => !value)}
-            onCampaigns={() => studio.setSheet('campaigns')}
+            onAutoplay={() => setAutoplayOpen(true)}
+            onCancel={studio.cancel}
             onFork={() => void studio.fork()}
-            onInspector={() => studio.setSheet('inspector')}
-            onProduct={() => { window.location.href = `/product?sessionId=${encodeURIComponent(current.session.id)}` }}
             onRollback={() => void studio.rollback()}
+            onSend={studio.send}
+            promptBusy={studio.promptBusy}
             running={current.session.running}
-            title={current.session.title}
+            sessionId={current.session.id}
           />
-          <Transcript blank={current.session.blank} card={current.card} messages={current.messages} streaming={studio.streaming} />
-          <Composer onCancel={studio.cancel} onSend={studio.send} promptBusy={studio.promptBusy} running={current.session.running} sessionId={current.session.id} />
           <AutoplayDialog
             armed={current.state.driver?.armed === true}
             onApply={input => studio.autoplay(input)}
@@ -769,40 +777,19 @@ export function App() {
         </main>
       ) : <EmptyStage cards={studio.cards} onCreate={cardId => void studio.createCampaign(cardId)} />}
 
-      <div className="desktop-inspector">
-        {current
-          ? <InspectorPanel
-              card={current.card}
-              onPromptApply={() => void studio.applyPromptSettings()}
-              onPromptEntry={studio.togglePromptEntry}
-              onPromptProfile={studio.togglePromptProfile}
-              onPromptReset={() => void studio.resetPromptSettings()}
-              onTab={studio.setInspectorTab}
-              prompt={current.prompt}
-              promptBusy={studio.promptBusy}
-              promptDraftEntryIds={studio.promptDraftEntryIds}
-              promptNotice={studio.promptNotice}
-              state={current.state}
-              tab={studio.inspectorTab}
-            />
-          : <div className="inspector-placeholder"><PanelRight aria-hidden="true" size={23} /><span>未选择档案</span></div>}
-      </div>
-
-      <MobileSheet label="世界与会话" onClose={() => studio.setSheet(null)} open={studio.sheet === 'campaigns'} side="left">
+      <TavernSheet label="世界与会话" onClose={() => studio.setSheet(null)} open={studio.sheet === 'campaigns'} side="left">
         <CampaignRail
           cards={studio.cards}
           connected={studio.connected}
           currentId={current?.session.id}
-          mobile
           onCreate={cardId => void studio.createCampaign(cardId)}
           onSelect={sessionId => void studio.selectSession(sessionId)}
           sessions={sortedSessions}
         />
-      </MobileSheet>
-      <MobileSheet label="公开状态" onClose={() => studio.setSheet(null)} open={studio.sheet === 'inspector'} side="right">
+      </TavernSheet>
+      <TavernSheet label="公开状态" onClose={() => studio.setSheet(null)} open={studio.sheet === 'inspector'} side="right">
         {current ? <InspectorPanel
           card={current.card}
-          mobile
           onPromptApply={() => void studio.applyPromptSettings()}
           onPromptEntry={studio.togglePromptEntry}
           onPromptProfile={studio.togglePromptProfile}
@@ -815,7 +802,8 @@ export function App() {
           state={current.state}
           tab={studio.inspectorTab}
         /> : null}
-      </MobileSheet>
+      </TavernSheet>
+      </div>
 
       {studio.error ? (
         <div className="error-banner" role="alert">

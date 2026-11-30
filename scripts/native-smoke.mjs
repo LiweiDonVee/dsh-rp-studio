@@ -6,8 +6,23 @@ const root = process.cwd()
 const manifest = JSON.parse(await readFile(resolve('packages/plugin/package.json'), 'utf8'))
 const artifact = resolve(`packages/plugin/artifacts/${manifest.name}-${manifest.version}.tgz`)
 const home = resolve(`.runtime/native-smoke-${Date.now()}`)
+const patch = join(home, 'test-patch.yml')
 await mkdir(home, { recursive: true })
-await writeFile('.runtime/native.patch.yml', `- insert:
+await writeFile(patch, `- id: session-title-llm
+  disabled: true
+- id: llm-deepseek
+  disabled: true
+- id: llm-deepseek-account
+  disabled: true
+- id: llm-pi-ai
+  disabled: true
+- id: agent-default-model
+  config:
+    provider: rp-umbrella-local
+    model: umbrella
+- insert:
+    - id: rp-umbrella-native-probe
+      name: ${JSON.stringify(resolve('scripts/native-integration/umbrella-fixture.mjs').replaceAll('\\', '/'))}
     - id: preset-rp-smoke
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -25,7 +40,7 @@ let logs = ''
 const cli = process.env.DSH_BIN || (process.platform === 'win32' ? join(process.env.LOCALAPPDATA, 'Programs/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd') : 'dsh')
 const quotedCli = process.platform === 'win32' ? `"${cli}"` : cli
 const env = { ...process.env, DSH_HOME: home, DEEPSEEK_API_KEY: 'native-smoke-placeholder-never-used' }
-// The fixture has no model traffic. Only this disposable profile is installed/modified.
+// The only model is the in-process fixture. The installed package and DSH own the session.
 const installing = spawn(quotedCli, ['plugin','--profile','web','add',process.platform==='win32' ? `"${artifact}"` : artifact], { shell:process.platform==='win32', windowsHide:true, env, stdio:'pipe' })
 let installLog = ''
 installing.stdout.on('data', chunk => { installLog += chunk })
@@ -33,7 +48,7 @@ installing.stderr.on('data', chunk => { installLog += chunk })
 const installed = await new Promise((done, reject) => { installing.on('error',reject); installing.on('exit',done) })
 if (installed !== 0) throw new Error('Plugin install failed: '+installLog)
 
-const child = spawn(quotedCli, ['--profile','web','--patch',resolve('.runtime/native.patch.yml'),'--host','127.0.0.1','--port','0','--no-open'], { shell: process.platform === 'win32', windowsHide: true, cwd: root, env, stdio: ['ignore','pipe','pipe'] })
+const child = spawn(quotedCli, ['--profile','web','--patch',process.platform === 'win32' ? `"${patch}"` : patch,'--host','127.0.0.1','--port','0','--no-open'], { shell: process.platform === 'win32', windowsHide: true, cwd: root, env, stdio: ['ignore','pipe','pipe'] })
 child.stdout.on('data', chunk => { logs = (logs + chunk).slice(-100000) })
 child.stderr.on('data', chunk => { logs = (logs + chunk).slice(-100000) })
 const redact = value => value.replace(/([?&]token=)[^\s"'<>]+/giu,'$1[REDACTED]')
@@ -83,30 +98,38 @@ try {
   if(!created.ok) throw new Error('Create failed '+JSON.stringify(created))
   await page.evaluate(id => window.__rpctx.uiWorkspace.openSession(id), created.data.session.id)
   const openRp = async view => { await page.getByRole('button',{name:'RP',exact:true}).click(); await page.getByRole('menuitemradio',{name:view,exact:true}).click() }
-  const switchView = async view => { await page.getByRole('button',{name:/^工作区 ·/u}).click(); await page.getByRole('menuitemradio',{name:view,exact:true}).click() }
-  await openRp('角色与剧情')
-  await page.locator('.rp-intro, .rp-scene').waitFor()
-  await page.locator('.rp-empty').waitFor({state:'hidden'})
+  await openRp('沉浸阅读')
   await mkdir('.runtime/evidence',{recursive:true})
-  await page.screenshot({path:'.runtime/evidence/native-sidebar.png'})
   const panel = page.locator('.dsh-rp-workspace')
+  const actionInput = panel.getByRole('textbox',{name:'写下你的行动'})
+  await actionInput.fill('我走进远山驿站，询问今晚还有没有空房。')
+  await actionInput.press('Enter')
+  await panel.getByText('我走进远山驿站，询问今晚还有没有空房。',{exact:true}).waitFor()
+  await panel.getByText('已完成本次合成管理验收请求。请以真实工具读回结果为准。',{exact:true}).waitFor()
+  await panel.getByRole('button',{name:'发送行动 ↑'}).waitFor()
+  await page.screenshot({path:'.runtime/evidence/native-sidebar.png'})
   const metrics = await panel.evaluate(el=>({width:el.clientWidth,height:el.clientHeight,overflow:el.scrollWidth>el.clientWidth}))
   if(metrics.width < 200 || metrics.height < 200 || metrics.overflow) throw new Error('Invalid panel layout '+JSON.stringify(metrics))
-  await switchView('沉浸阅读')
-  await page.getByRole('textbox',{name:'写下你的行动'}).fill('留下未发送的测试草稿')
+  await actionInput.fill('留下未发送的测试草稿')
+  const status = panel.getByRole('button',{name:'角色与剧情'})
+  await status.click()
+  await panel.getByRole('region',{name:'角色与剧情'}).waitFor()
+  await page.keyboard.press('Escape')
+  await panel.getByRole('region',{name:'角色与剧情'}).waitFor({state:'hidden'})
+  if(await actionInput.inputValue() !== '留下未发送的测试草稿' || !await status.evaluate(el=>document.activeElement===el)) throw new Error('Drawer did not retain the draft and origin focus')
   console.log(JSON.stringify({health:result,errors,metrics}))
   await page.screenshot({path:'.runtime/evidence/native-story.png'})
   await page.getByRole('button',{name:'全屏',exact:true}).click()
   await page.waitForFunction(()=>document.querySelector('.dsh-rp-workspace')?.clientWidth > 1000)
   await page.screenshot({path:'.runtime/evidence/native-fullscreen.png'})
-  await switchView('故事档案与开局')
+  await panel.getByRole('button',{name:'故事档案与开局'}).click()
+  await panel.getByRole('region',{name:'故事档案与开局'}).waitFor()
+  await page.screenshot({path:'.runtime/evidence/native-archive.png'})
   await page.locator('.rp-card').filter({hasText:'远山来信'}).click()
   await page.waitForFunction(old=>document.querySelector('.dsh-rp-workspace')?.dataset.rpSession !== old, created.data.session.id)
-  await page.locator('.rp-scene').waitFor()
-  await switchView('沉浸阅读')
-  await page.getByRole('textbox',{name:'写下你的行动'}).fill('会话切换后的草稿')
-  await page.setViewportSize({width:520,height:900})
-  await page.waitForFunction(()=>document.querySelector('.dsh-rp-workspace')?.clientWidth < 530)
+  await actionInput.fill('会话切换后的草稿')
+  await page.setViewportSize({width:420,height:900})
+  await page.waitForFunction(()=>document.querySelector('.dsh-rp-workspace')?.clientWidth < 430)
   const narrow = await panel.evaluate(el=>({width:el.clientWidth,height:el.clientHeight,overflow:el.scrollWidth>el.clientWidth}))
   if(narrow.overflow || narrow.width < 300 || narrow.height < 200) throw new Error('Invalid narrow layout '+JSON.stringify(narrow))
   await page.screenshot({path:'.runtime/evidence/native-narrow.png'})

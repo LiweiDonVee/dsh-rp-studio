@@ -35,12 +35,17 @@ export function ProseVersions({ sessionId, record, latest, eligible, disabled = 
   }
   const current = latest && familyKey(latest.ref) === family ? latest : null
   const canAdopt = eligible && current && selected && familyKey(selected.basedOn) === family && ['ready', 'draft'].includes(selected.status)
+  const position = drafts.findIndex(draft => draft.id === selected?.id)
   return <section className="rp-prose-versions rp-owner-tools" aria-label="其他写法">
     <h3>本轮其他写法</h3><p className="rp-note">打开和查看版本只读取已保存内容。候选稿会先展示，明确采用后才替换正式正文。</p>
     {loading && <p role="status">正在读取已保存版本…</p>}{error && <p role="alert" className="rp-tool-error">{error}</p>}{notice && <p role="status">{notice}</p>}
     <button type="button" disabled={busy} onClick={() => setTick(value => value + 1)}>重新读取版本</button>
     {records.filter(item => !sameRef(item.ref, record.ref)).map(item => <details key={refKey(item.ref)}><summary>已保存正文 · 版本 {item.ref.resultSeq}</summary><p className="rp-presentation-body">{item.text}</p><p className="rp-note">此版本仅供阅读。</p></details>)}
-    {drafts.length > 0 && <div className="rp-draft-list">{drafts.map(draft => <button key={draft.id} type="button" aria-pressed={selected?.id === draft.id} onClick={() => choose(draft)}>{draft.kind === 'writer' ? '写作候选' : '手改候选'} · {draft.status} · v{draft.version}</button>)}</div>}
+    {drafts.length > 0 && <div className="rp-version-navigation" role="group" aria-label="翻阅候选稿">
+      <button type="button" aria-label="上一份候选稿" title="上一份候选稿" disabled={position <= 0} onClick={() => choose(drafts[position - 1])}>‹</button>
+      <span>{position < 0 ? `${drafts.length} 份候选稿` : `${position + 1} / ${drafts.length} · ${selected.kind === 'writer' ? '写作候选' : '手改候选'} · v${selected.version}`}</span>
+      <button type="button" aria-label="下一份候选稿" title="下一份候选稿" disabled={position === drafts.length - 1} onClick={() => choose(drafts[position + 1])}>›</button>
+    </div>}
     {selected && <section className="rp-tool-section"><h4>所选候选稿</h4><p className="rp-presentation-body">{selected.text}</p>{eligible && <button type="button" disabled={disabled || busy || loading || !actions.adoptDraft || !canAdopt} onClick={() => void run('adoptDraft', { sessionId, draftId: selected.id, expectedDraftVersion: selected.version, expectedNarrative: fullNarrativeRef(current.ref) }, async result => {
       if (!result.narrative?.ref || result.narrative.ref.sessionId !== sessionId) throw new Error('未收到有效的采用确认。')
       setNotice('采用已确认。'); await onAdopt(result.narrative); if (live.current) setTick(value => value + 1)

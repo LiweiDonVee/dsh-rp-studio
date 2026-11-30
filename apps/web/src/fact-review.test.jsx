@@ -6,9 +6,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Workspace } from '../../../packages/plugin/src/Workspace.jsx'
 import { createStudioActions } from '../../../packages/plugin/src/actions.mjs'
 
-function selectWorkspaceView(label) {
-  fireEvent.click(screen.getByRole('button', { name: /^工作区 ·/u }))
-  fireEvent.click(screen.getByRole('menuitemradio', { name: label }))
+function openStoryTools() {
+  fireEvent.click(screen.getByRole('button', { name: '行动选项' }))
+  fireEvent.click(screen.getByText('正文与材料'))
+}
+
+async function clickReady(name) {
+  const button = await screen.findByRole('button', { name })
+  await waitFor(() => expect(button).not.toBeDisabled())
+  fireEvent.click(button)
 }
 
 // Complete contracted DTO fixtures. No fixture is native product acceptance.
@@ -86,7 +92,6 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     fireEvent.click(writer)
     await screen.findByText('新的正文已完成，旧版本保留审计。')
     expect(h.calls.find(call => call.action === 'regenerateProse')?.input).toEqual({ sessionId: 'story', basedOn: ref, operationId: expect.any(String) })
-    selectWorkspaceView('沉浸阅读')
     expect(await screen.findByText('有效正文。')).toBeTruthy()
     const input = screen.getByRole('textbox', { name: '写下你的行动' })
     fireEvent.change(input, { target: { value: '旧故事继续行动' } })
@@ -112,7 +117,8 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     const h = fixture({ pending: false })
     h.handlers.capabilities = async () => { throw Object.assign(new Error('capabilities owner unavailable'), { code: 'CAPABILITY_UNAVAILABLE', status: 503 }) }
     mount(h)
-    expect(await screen.findByRole('alert')).toHaveTextContent('CAPABILITY_UNAVAILABLE：capabilities owner unavailable')
+    const reviews = within(await screen.findByRole('region', { name: '事实审批与重新生成' }))
+    expect(await reviews.findByRole('alert')).toHaveTextContent('CAPABILITY_UNAVAILABLE：capabilities owner unavailable')
     expect(h.calls.some(call => call.action === 'reviewState')).toBe(false)
     expect(screen.queryByRole('checkbox', { name: '本故事事实审批' })).toBeNull()
   })
@@ -179,6 +185,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     const location = screen.getByRole('textbox', { name: '场景地点' })
     fireEvent.change(location, { target: { value: '旅人亲自选择的船舱' } })
     const button = screen.getByRole('button', { name: '采用自定义并继续' })
+    await waitFor(() => expect(button).not.toBeDisabled())
     fireEvent.click(button); fireEvent.click(button)
     const writes = h.calls.filter(call => call.action === 'decideFacts')
     expect(writes).toHaveLength(1)
@@ -194,14 +201,14 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     h.setReview({ ...h.review, latestRound: { ...round, ...(status === 'applied' ? { pendingCandidateId: null, activeReceiptId: 'fact-2' } : {}) }, pendingDecision: { operationId: 'cold-decision', roundId: 'round', candidateId: 'candidate-1', action: 'approve', requestHash: 'c'.repeat(64), status, source: { sessionId: 'story', commandId: 'command', runSeq: 8, requestHash: 'c'.repeat(64) }, ...(status === 'applied' ? { factReceiptId: 'fact-2' } : {}) } })
     h.handlers[action] = async input => ({ operationId: input.operationId, status: 'approved', roundId: 'round', factReceiptId: 'fact-2', presentation: { status: 'complete' } })
     mount(h)
-    fireEvent.click(await screen.findByRole('button', { name: label }))
+    await clickReady(label)
     await waitFor(() => expect(h.calls.find(call => call.action === action)?.input).toEqual({ sessionId: 'story', operationId: 'cold-decision', ...(status === 'applied' ? { roundId: 'round' } : {}) }))
   })
   it('settles a staged interrupted generation without reconstructing its old version or instruction', async () => {
     const h = fixture(); h.setReview({ ...h.review, generation: { id: 'job', operationId: 'cold-generation', roundId: 'round', status: 'interrupted', candidateId: 'candidate-1' } })
     h.handlers.resumeFactGeneration = async () => { throw Object.assign(new Error('没有已暂存的候选，请明确重新生成。'), { code: 'GENERATION_NOT_STAGED' }) }
     mount(h)
-    fireEvent.click(await screen.findByRole('button', { name: '继续候选结算（不重新生成）' }))
+    await clickReady('继续候选结算（不重新生成）')
     await screen.findByText(/GENERATION_NOT_STAGED/u)
     expect(h.calls.find(call => call.action === 'resumeFactGeneration').input).toEqual({ sessionId: 'story', operationId: 'cold-generation' })
     expect(h.calls.some(call => call.action === 'regenerateFacts')).toBe(false)
@@ -215,7 +222,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     await waitFor(() => expect(writer).not.toBeDisabled())
     fireEvent.click(writer)
     await screen.findByText(/response lost/u)
-    fireEvent.click(screen.getByRole('button', { name: '重试上次写作请求' }))
+    await clickReady('重试上次写作请求')
     await waitFor(() => expect(h.calls.filter(call => call.action === 'regenerateProse')).toHaveLength(2))
     const writes = h.calls.filter(call => call.action === 'regenerateProse')
     expect(writes[0].input).toEqual(writes[1].input)
@@ -228,9 +235,8 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     const history = { schemaVersion: 1, records: [], folded: [{ groupId: 'round', factRoundId: 'round', activeFactReceiptId: 'fact-2', selectedPresentationId: null, pendingFacts: true, versions: [{ presentationId: 'prose', factReceiptId: 'fact', resultSeq: 3 }] }], projectionKey: 'fact-2-without-prose' }
     h.setHistory(history); h.state.extensions.reader = { status: 'available', pendingFacts: true, folded: history.folded, projectionKey: history.projectionKey }
     mount(h); await screen.findByText('事实审批与重新生成')
-    selectWorkspaceView('沉浸阅读')
     expect(await screen.findByText('当前事实已生效，等待写作。')).toBeTruthy()
-    fireEvent.click(await screen.findByText('正文与材料'))
+    openStoryTools()
     expect(await screen.findByText('已由正式正文采用 · v1')).toBeTruthy()
     expect(screen.queryByText('有效正文。')).toBeNull()
     fireEvent.click(screen.getByText('旧版本审计（1）'))
@@ -243,10 +249,9 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     h.setHistory({ schemaVersion: 1, records: [], folded: [], projectionKey: 'none' })
     h.state.extensions.reader = { status: 'unavailable', code: 'EFFECTIVE_HISTORY_UNAVAILABLE', message: '需要有效历史所属服务。' }
     mount(h); await screen.findByRole('checkbox', { name: '本故事事实审批' })
-    selectWorkspaceView('沉浸阅读')
     expect(await screen.findByText('需要有效历史所属服务。')).toBeTruthy()
     expect(screen.getByRole('textbox', { name: '写下你的行动' })).toBeTruthy()
-    fireEvent.click(await screen.findByText('正文与材料'))
+    openStoryTools()
     await screen.findAllByText(/EFFECTIVE_HISTORY_UNAVAILABLE/u)
     expect(screen.queryByText('有效正文。')).toBeNull()
   })
@@ -256,7 +261,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     h.handlers.decideFacts = async input => ({ operationId: input.operationId, roundId: 'round', status: 'cancelled', presentation: { status: 'not-requested' } })
     mount(h); await screen.findByText('候选事实 · 尚未写入')
     fireEvent.change(screen.getByRole('textbox', { name: '事实重生要求' }), { target: { value: '保留已经执行的工具结果' } })
-    fireEvent.click(screen.getByRole('button', { name: '重试事实' }))
+    await clickReady('重试事实')
     await screen.findByText('候选操作已返回，请确认待审候选。')
     expect(h.calls.find(call => call.action === 'regenerateFacts').input).toEqual({ sessionId: 'story', roundId: 'round', operationId: expect.any(String), expectedRoundVersion: 4, instruction: '保留已经执行的工具结果' })
     const cancel = screen.getByRole('button', { name: '取消本次候选' })
@@ -289,7 +294,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     const h = fixture({ pending: false })
     h.handlers.material = async () => ({ presentationId: 'prose', factReceiptRef: 'fact', status: 'complete', packet: payload.packet, narrativeVersion: narrative.narrativeVersion, ownerOperation: { schemaVersion: 1, kind: 'regenerate-prose', operationId: 'writer-op', requestHash: 'e'.repeat(64) }, contextPreparation: { historyProjection: { schemaVersion: 1, projectionKey: 'frozen-projection', selectedPresentationIds: ['prose'], activeFactReceiptIds: ['fact'] } }, compiled: { text: '真正冻结的模块' }, models: { render: { provider: 'local', model: 'measured-writer' } } })
     mount(h); await screen.findByRole('checkbox', { name: '本故事事实审批' })
-    selectWorkspaceView('沉浸阅读'); fireEvent.click(await screen.findByText('正文与材料'))
+    openStoryTools()
     fireEvent.click(await screen.findByRole('button', { name: '查看当前正文材料' }))
     const material = await screen.findByRole('region', { name: '实际冻结材料' })
     expect(material.textContent).toContain('frozen-projection')
@@ -320,7 +325,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     const h = fixture(); const intent = { operationId: 'cold-op', roundId: 'round', candidateId: 'candidate-1', action: 'approve', requestHash: 'c'.repeat(64), status: 'recorded', source: { sessionId: 'story', commandId: 'command', runSeq: 8, requestHash: 'c'.repeat(64) } }
     h.setReview({ ...h.review, pendingDecision: intent })
     h.handlers.resumeFactDecision = async input => { h.setReview({ ...h.review, latestRound: { ...round, activeReceiptId: 'fact-2', pendingCandidateId: null }, pendingDecision: { ...intent, status: 'applied', factReceiptId: 'fact-2' } }); return { operationId: input.operationId, status: 'approved', roundId: 'round', factReceiptId: 'fact-2', presentation: { status: 'not-requested' } } }
-    mount(h); fireEvent.click(await screen.findByRole('button', { name: '继续审批结算' }))
+    mount(h); await clickReady('继续审批结算')
     expect(await screen.findByRole('button', { name: '继续已批准事实的写作' })).toBeTruthy()
     expect(h.calls.some(call => ['resumeFactPresentation', 'regenerateProse'].includes(call.action))).toBe(false)
   })
@@ -352,7 +357,6 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
     expect(editor).toHaveValue('等待响应时继续编辑的地点')
     expect(screen.getByRole('textbox', { name: '写下你的行动' })).toBe(playerInput)
     expect(playerInput).toHaveValue('仍未发送的玩家行动')
-    selectWorkspaceView('沉浸阅读')
     expect(await screen.findByText('当前事实已生效，等待写作。')).toBeTruthy()
     expect(screen.queryByText('OLD_PROSE_NOW_SUPERSEDED')).toBeNull()
   })
@@ -405,7 +409,7 @@ describe('fact approval and separate regeneration controls (contract fixtures)',
       return { job, round: nextRound, decision: { operationId: 'mapped-decision', status: 'approved', roundId: 'round', factReceiptId: 'new-fact', presentation: { status: 'not-requested' } } }
     }
     mount(h)
-    fireEvent.click(await screen.findByRole('button', { name: '继续候选结算（不重新生成）' }))
+    await clickReady('继续候选结算（不重新生成）')
     await screen.findByRole('button', { name: '继续已批准事实的写作' })
     expect(h.calls.find(call => call.action === 'resumeFactGeneration').input).toEqual({ sessionId: 'story', operationId: 'original-generation-op' })
     expect(h.calls.some(call => ['decideFacts', 'regenerateFacts', 'regenerateProse', 'resumeFactPresentation'].includes(call.action))).toBe(false)
