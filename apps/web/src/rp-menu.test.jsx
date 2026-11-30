@@ -160,20 +160,19 @@ describe('RP umbrella menu', () => {
     let navigation = { params: { view: 'story' }, revision: 1 }
     function NativeBody() { return React.cloneElement(Body({ sessionId: 'story', useTabInfo: () => ({ tab: { visible: true, navigation } }), openSession: vi.fn(), renderSlot: vi.fn() }), { client: api }) }
     const mounted = render(<NativeBody />)
-    await screen.findByRole('button', { name: '工作区 · 沉浸阅读' })
+    await screen.findByRole('textbox', { name: '写下你的行动' })
     fireEvent.change(screen.getByRole('textbox', { name: '写下你的行动' }), { target: { value: '保留行动草稿' } })
-    fireEvent.click(screen.getByRole('button', { name: '工作区 · 沉浸阅读' }))
-    fireEvent.click(screen.getByRole('menuitemradio', { name: '故事档案与开局' }))
+    fireEvent.click(screen.getByRole('button', { name: '故事档案与开局' }))
     expect(openTab).toHaveBeenCalledWith('rp-studio', { params: { view: 'archive' } })
     navigation = { params: { view: 'archive' }, revision: 2 }
     mounted.rerender(<NativeBody />)
-    expect(screen.getByRole('button', { name: '工作区 · 故事档案与开局' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: '故事档案与开局' })).toBeTruthy()
     navigation = { params: { view: 'story' }, revision: 3 }
     mounted.rerender(<NativeBody />)
     expect(screen.getByRole('textbox', { name: '写下你的行动' })).toHaveValue('保留行动草稿')
     navigation = { params: { view: 'unsupported' }, revision: 4 }
     mounted.rerender(<NativeBody />)
-    expect(screen.getByRole('button', { name: '工作区 · 角色与剧情' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: '角色与剧情' })).toBeNull()
     for (const release of effects.reverse()) release?.()
   })
 
@@ -212,7 +211,7 @@ describe('RP umbrella menu', () => {
     mountedListeners.forEach(listener => listener())
     frames.at(-1)()
     await opening
-    expect(openTab).toHaveBeenCalledExactlyOnceWith('rp-studio', { params: { view: view || 'state' } })
+    expect(openTab).toHaveBeenCalledExactlyOnceWith('rp-studio', { params: { view: view || 'story' } })
     for (const release of effects.reverse()) release?.()
   })
 
@@ -238,16 +237,16 @@ describe('RP umbrella menu', () => {
     const renderSlot = vi.fn((_key, _props, { only }) => <button type="button" onClick={extension}>{only}</button>)
     function NativeBody() { return React.cloneElement(Body({ sessionId: 'story', useTabInfo: () => ({ tab: { visible: true } }), openSession: vi.fn(), renderSlot }), { client: api }) }
     render(<NativeBody />)
-    await screen.findByText('驿站')
-    const open = () => fireEvent.click(screen.getByRole('button', { name: /^工作区 ·/u }))
+    await screen.findByRole('textbox', { name: '写下你的行动' })
+    const open = () => fireEvent.click(screen.getByRole('button', { name: '扩展操作' }))
     open()
     expect(screen.queryByRole('button', { name: 'dsh-rp-database/workspace' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'third-party' }))
     expect(extension).toHaveBeenCalledOnce()
     act(() => { source = []; listeners.forEach(listener => listener()) })
-    open()
-    expect(screen.queryByRole('group', { name: '扩展操作' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '扩展操作' })).toBeNull()
     act(() => { source = [{ options: { id: 'third-party' } }]; listeners.forEach(listener => listener()) })
+    open()
     expect(screen.getByRole('button', { name: 'third-party' })).toBeTruthy()
     expect(renderSlot).toHaveBeenCalledWith('rp.studio.workspace.actions', {}, { only: 'third-party' })
     for (const release of effects.reverse()) release?.()

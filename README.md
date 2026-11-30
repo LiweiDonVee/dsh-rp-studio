@@ -1,6 +1,6 @@
 # DSH RP Studio
 
-DSH 内置角色扮演工作区。RP Studio 1.5.2 面向 **DSH 0.2.2-rc.1**。点击会话顶部或空白会话的 **RP ▾**，选择故事页面、各插件的完整管理页或独立的 RP 助手。工作区可以拉宽、全屏阅读或关闭，使用 dsh 本身的主题和会话导航。
+DSH 内置角色扮演工作区。桌面 Tavern 版 `1.8.2` 已在 **DSH 0.2.2-rc.1** 验证。点击会话顶部或空白会话的 **RP ▾ → 沉浸阅读** 即可打开故事。工作区支持侧栏、拖动宽度和全屏，沿用 DSH 主题。
 
 1.5 收纳七包入口并统一宿主字号，随 Studio 安装真正的 `rp-companion` Agent Preset。通过 `RP ▾ → RP 助手` 打开管理草稿，或新会话选择“RP 助手”，发送需求后管理资产、ST 预设迁移、配置与开局。完整组合需把七包装入同一 profile；具体能力和权限见[助手操作合同](docs/rp-companion.md)。原故事继续使用 `rp-gm`，事实审批默认关闭。
 
@@ -14,7 +14,7 @@ V6 七包组合已在官方 rc.3 隔离环境完成旧九场景回归及同次�
 
 | 独立项目 | 职责 | 版本与发布页 |
 | --- | --- | --- |
-| **RP Studio（本仓库）** | 故事工作区、七包聚合入口与 RP 管理助手 | 1.5.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-studio/releases) |
+| **RP Studio（本仓库）** | 故事工作区、七包聚合入口与 RP 管理助手 | 1.8.2 · [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases) |
 | [Loop Studio](https://github.com/LiweiDonVee/dsh-loop-studio) | 通用执行图、节点模型选择 | 0.1.2 · [Releases](https://github.com/LiweiDonVee/dsh-loop-studio/releases) |
 | [RP 最后一步](https://github.com/LiweiDonVee/dsh-rp-last-step) | ST 预设迁移、模块热组装、最终正文 | 0.4.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-last-step/releases) |
 | [RP Database](https://github.com/LiweiDonVee/dsh-rp-database) | 资料条目、来源版本、会话覆盖与检索 | 0.3.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-database/releases) |
@@ -28,9 +28,9 @@ DSH 0.2.2-rc.1 的完整组合使用上表各最低版本；存档恢复仍使�
 
 [原生使用指南](docs/native-usage.md) · [更新记录](CHANGELOG.md) · [最后一步联动验收](docs/rp-last-step-acceptance.md) · [Agent RP 项目规划（提案）](docs/agent-rp-project-roadmap.md)
 
-- **角色与剧情**：场景、角色状态、目标、关系、任务、物品与记忆。
-- **沉浸阅读**：玩家与 GM 对话、流式回复、发送行动、停止生成、回退、分支和自动续写。
-- **故事档案**：选择已安装的 RP 角色预设开始故事，或继续已有旅程。
+- **顶部抽屉**选择角色与剧情、故事档案、素材与世界书、流程与模型或 RP 助手。素材与链路打开各自的 DSH 管理页。
+- **中央对话**显示玩家行动和正式正文，每轮可查依据、问助手或翻阅候选稿。翻阅后可明确采用所选候选。
+- **底部行动栏**用于输入、发送和停止生成。左侧行动选项包含回退、分支、续写、下一轮作者注和正文材料。
 
 原生插件直接使用宿主进程内的 Remote 接口及经过认证的 Connection 路由，不另起服务，不需要复制 token。模型选择、权限审批与数据持久化沿用 dsh；公开状态和叙事仍经过原有过滤，不把 reasoning、tool result 或私有剧情字段发给工作区。
 
@@ -58,19 +58,19 @@ DSH 0.2.2-rc.1 的完整组合使用上表各最低版本；存档恢复仍使�
 
 ## 安装原生插件（推荐）
 
-安装包为 `dsh-rp-studio-1.5.2.tgz`，下载入口为 [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases)。完全退出 dsh 后执行；完整组合见 [原生指南](docs/native-usage.md#插件如何搭配)：
+安装包为 `dsh-rp-studio-1.8.2.tgz`，下载入口为 [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases)。完全退出 dsh 后执行；完整组合见 [原生指南](docs/native-usage.md#插件如何搭配)：
 
 ```powershell
-dsh plugin --profile desktop add ./dsh-rp-studio-1.5.2.tgz
+dsh plugin --profile desktop add ./dsh-rp-studio-1.8.2.tgz
 ```
 
 重新启动 dsh 即可。Web 模式将 `desktop` 换为 `web`。也可以通过右侧面板的新增页签导航找到 **RP Studio**。插件不附带角色卡；RP 预设仍需单独安装。具体说明见 [插件文档](packages/plugin/README.md)。
 
-安装时对照同一发布页的 `SHA256SUMS.txt`，可用 `Get-FileHash ./dsh-rp-studio-1.5.2.tgz -Algorithm SHA256` 核对。Windows 找不到 `dsh` 命令时，默认安装可执行：
+安装时对照同一发布页的 `SHA256SUMS.txt`，可用 `Get-FileHash ./dsh-rp-studio-1.8.2.tgz -Algorithm SHA256` 核对。Windows 找不到 `dsh` 命令时，默认安装可执行：
 
 ```powershell
 $dshCli = Join-Path $env:LOCALAPPDATA 'Programs/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd'
-& $dshCli plugin --profile desktop add ./dsh-rp-studio-1.5.2.tgz
+& $dshCli plugin --profile desktop add ./dsh-rp-studio-1.8.2.tgz
 ```
 
 源码构建：Node 24、pnpm 11，执行 `pnpm install` 与 `pnpm plugin:package`。安装包生成在 `packages/plugin/artifacts/`。仅构建原生插件时，若不需要下载旧 Electron 客户端，可以在安装依赖前设置 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`。
@@ -85,7 +85,7 @@ Studio 不附带私有角色卡。新安装的隔离 DSH home 可以没有可玩
 
 ## 独立客户端与 Gateway
 
-当前版本提供原生插件。历史独立客户端保留源码，Windows portable 的构建输出位于 `apps/desktop/artifacts/`。它内置 Gateway/Web 构建资源，自动发现本机官方 DSH 启动器和独立 Node 24，并将用户数据保存在 Electron `userData`；不会在 portable 内捆绑或替代官方 DSH。构建旧客户端需要另外安装 Electron 二进制。
+当前版本以原生插件为主。历史独立客户端的会话主页也采用 Tavern 布局，世界档案与公开状态从顶部打开。Windows portable 的构建输出位于 `apps/desktop/artifacts/`。它内置 Gateway/Web 构建资源，运行时使用本机官方 DSH 和 Node 24，并将用户数据保存在 Electron `userData`。构建独立客户端需要安装 Electron 二进制。
 
 开发环境可运行 `pnpm start:stack`：使用官方 DSH 0.2.0-rc.2 Web profile，启动 DSH Web 与 Studio，并在进程内自动交换认证 token。先运行 `pnpm build`。默认 DSH home 位于项目忽略的 `.runtime/dsh-home`，`DSH_RUNTIME_ROOT` 可覆盖官方安装目录，`DSH_HOME` 可指定隔离测试目录，`DSH_PORT` / `DSH_RP_PORT` 可调整端口。已有服务占用端口时不会关闭其他进程。
 

@@ -1,15 +1,38 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createRenderer } from 'dsh-tavern-renderer/core'
 import { StoryTools } from './StoryTools.jsx'
 import { TurnBasis } from './TurnBasis.jsx'
 import { ProseVersions } from './ProseVersions.jsx'
 import { AuthorNote } from './AuthorNote.jsx'
+import { TavernButton } from './TavernControls.jsx'
 import { fullNarrativeRef, refKey, roundKey, sameRef, validReadingPage } from './reading-state.mjs'
 
 const errorText = cause => `${cause.code ? `${cause.code}：` : ''}${cause.message}`
 const messageKey = message => `message:${message.id}`
+const emptyRecords = []
 
-export function StoryReader({ sessionId, detail, streaming, client, narrativeRevision, presentationId, factReviewPending, onOpenCompanion, companionReason, onEditPlot, onAdopt, openOwner, hasOwnerTab, onOpenSession, onReadingSource, onReadingOpened }) {
+const SpeechTime = memo(function SpeechTime({ time }) {
+  const date = time == null ? null : new Date(time)
+  const timestamp = date && Number.isFinite(date.valueOf()) ? date : null
+  return timestamp && <time dateTime={timestamp.toISOString()} title={timestamp.toLocaleString('zh-CN')}>{timestamp.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</time>
+})
+
+const NarrativeBody = memo(function NarrativeBody({ renderer, text, character, streaming = false }) {
+  const { html } = renderer.render(text, { role: 'assistant', char: character, user: '玩家', streaming })
+  return <div data-dsh-tavern-renderer dangerouslySetInnerHTML={{ __html: html }} />
+})
+
+function Speech({ speaker, player = false, time, label, actions, children }) {
+  return <div className={`rp-speech${player ? ' is-player' : ''}`}>
+    <span aria-hidden="true" className="rp-speaker-avatar">{Array.from(speaker.trim())[0]?.toLocaleUpperCase() || '·'}</span>
+    <div className="rp-speech-body">
+      <header className="rp-speech-heading"><div><strong>{speaker}</strong><SpeechTime time={time} />{label && <span>{label}</span>}</div>{actions}</header>
+      {children}
+    </div>
+  </div>
+}
+
+export const StoryReader = memo(function StoryReader({ sessionId, detail, streaming, client, narrativeRevision, presentationId, factReviewPending, onOpenCompanion, companionReason, onEditPlot, onAdopt, openOwner, hasOwnerTab, onOpenSession, onReadingSource, onReadingOpened, tavern = false }) {
   const renderer = useMemo(() => createRenderer(), [])
   const viewport = useRef(null), follow = useRef(true), anchor = useRef(null), initial = useRef(true)
   const [page, setPage] = useState(null), [capabilities, setCapabilities] = useState(null), [loading, setLoading] = useState(true)
@@ -74,20 +97,21 @@ export function StoryReader({ sessionId, detail, streaming, client, narrativeRev
     })()
     return () => controller.abort()
   }, [sessionId, client, narrativeRevision, presentationId, tick])
-  const legacy = detail.messages.filter(message => message.role !== 'system')
-  const visibleLegacy = legacy.slice(-legacyCount)
-  const records = page?.records || []
-  const displayedProse = presentationId === undefined && detail.session.id === sessionId && (page
+  const legacy = useMemo(() => detail.messages.filter(message => message.role !== 'system'), [detail.messages])
+  const visibleLegacy = useMemo(() => legacy.slice(-legacyCount), [legacy, legacyCount])
+  const records = page?.records ?? emptyRecords
+  const displayedProse = useMemo(() => presentationId === undefined && detail.session.id === sessionId && (page
     ? records.some(record => record.ref.sessionId === sessionId && record.text.trim())
-    : visibleLegacy.some(message => message.role === 'gm' && (message.status === undefined || message.status === 'complete') && message.text.trim()))
+    : visibleLegacy.some(message => message.role === 'gm' && (message.status === undefined || message.status === 'complete') && message.text.trim())), [presentationId, detail.session.id, sessionId, page, records, visibleLegacy])
   useEffect(() => { if (displayedProse) onReadingOpened?.(sessionId) }, [displayedProse, sessionId, onReadingOpened])
-  const streamRecords = Object.entries(streaming).map(([id, text]) => ({ id, text, role: 'gm', status: 'streaming' }))
+  const streamEntries = useMemo(() => Object.entries(streaming), [streaming])
   const latest = !reader?.pendingFacts && reader?.status !== 'unavailable' ? records.at(-1) : null
-  const readingSource = { sessionId, basedOn: latest ? fullNarrativeRef(latest.ref) : null, revision: narrativeRevision, available: flags.suggestPlayerActions === true, refreshing: loading || refreshing }
-  useEffect(() => { onReadingSource?.(readingSource) }, [sessionId, latest, narrativeRevision, flags.suggestPlayerActions, loading, refreshing, onReadingSource])
+  const readingSource = { sessionId, basedOn: latest ? fullNarrativeRef(latest.ref) : null, revision: narrativeRevision, available: flags.suggestPlayerActions === true, refreshing: loading || refreshing, actions: capabilities?.actions }
+  useEffect(() => { onReadingSource?.(readingSource) }, [sessionId, latest, narrativeRevision, capabilities, loading, refreshing, onReadingSource])
   useEffect(() => { if (tool) toolPanel.current?.focus({ preventScroll: true }) }, [tool])
   const toolRecord = tool && records.find(record => sameRef(record.ref, tool.basedOn))
-  const contentVersion = JSON.stringify([records.map(record => refKey(record.ref)), visibleLegacy.map(message => [message.id, message.seq, message.text]), streamRecords.map(message => [message.id, message.text])])
+  const historyVersion = useMemo(() => JSON.stringify([records.map(record => refKey(record.ref)), visibleLegacy.map(message => [message.id, message.seq, message.text])]), [records, visibleLegacy])
+  const streamVersion = useMemo(() => JSON.stringify(streamEntries), [streamEntries])
   function captureAnchor() {
     const view = viewport.current
     if (!view) return
@@ -112,7 +136,7 @@ export function StoryReader({ sessionId, detail, streaming, client, narrativeRev
       view.scrollTop = view.scrollHeight
       initial.current = false; setNewer(false)
     } else setNewer(true)
-  }, [contentVersion])
+  }, [historyVersion, streamVersion])
   useEffect(() => { if (loading) initial.current = true }, [loading])
   async function loadOlder() {
     if (olderRequest.current || refreshing) return
@@ -203,10 +227,11 @@ export function StoryReader({ sessionId, detail, streaming, client, narrativeRev
     toolTrigger.current = trigger
     setTool({ basedOn: fullNarrativeRef(record.ref), view })
   }
-  const renderText = (text, streaming = false) => renderer.render(text, { role: 'assistant', char: detail.card.protagonist, user: '玩家', streaming }).html
   const hasOlder = page ? page.hasOlder : legacy.length > legacyCount
+  const character = detail.card.protagonist
+  const playerName = character || '玩家'
   return <div className="rp-reader-shell" onKeyDown={event => { if (tool && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeTool() } }}><div className="rp-story" ref={viewport} data-rp-reader="" aria-label="故事阅读" onScroll={event => { const view = event.currentTarget; follow.current = view.scrollHeight - view.scrollTop - view.clientHeight < 80; if (follow.current) setNewer(false) }}>
-    <div className="rp-story-title"><h2>{detail.card.title}</h2><p>{detail.card.world}</p></div>
+    {(!tavern || presentationId !== undefined) && <div className="rp-story-title"><h2>{detail.card.title}</h2><p>{detail.card.world}</p></div>}
     {presentationId !== undefined ? <StoryTools sessionId={sessionId} client={client} running={detail.session.running} readerStatus={reader} narrativeRevision={narrativeRevision} presentationId={presentationId} expanded onAdopt={onAdopt} openOwner={openOwner} hasOwnerTab={hasOwnerTab} onOpenSession={onOpenSession} /> : <>
       {error && <div className="rp-reader-error"><p role="alert">{error}</p><button type="button" onClick={() => { setError(''); setTick(value => value + 1) }}>重新读取最近正文</button></div>}
       {companionError && <p role="alert" className="rp-reader-error">{companionError}</p>}
@@ -219,21 +244,29 @@ export function StoryReader({ sessionId, detail, streaming, client, narrativeRev
         const key = roundKey(record.ref), exactKey = refKey(record.ref)
         const eligible = latest && refKey(latest.ref) === exactKey
         const editBusy = detail.session.running || factReviewPending || refreshing
+        const actions = <div className="rp-speech-actions" role="group" aria-label="本轮操作">
+          <TavernButton icon="basis" label="本轮依据" disabled={!flags.turnDetails} aria-expanded={tool?.view === 'basis' && sameRef(tool.basedOn, record.ref)} onClick={event => openTool(record, 'basis', event.currentTarget)} />
+          <TavernButton icon="assistant" label={companionBusy === exactKey ? '正在打开 RP 助手…' : '问 RP 助手'} disabled={!onOpenCompanion || companionBusy !== null} title={!onOpenCompanion ? companionReason : undefined} onClick={() => void askCompanion(record)} />
+          <TavernButton icon="versions" label="其他写法" aria-expanded={tool?.view === 'versions' && sameRef(tool.basedOn, record.ref)} onClick={event => openTool(record, 'versions', event.currentTarget)} />
+          {eligible && detail.state.extensions?.gm && <TavernButton icon="edit" label="改这轮剧情" disabled={editBusy} onClick={onEditPlot} />}
+          {flags.forkStoryAtReading && onOpenSession && <TavernButton icon="branch" label="从这一幕另走" disabled={refreshing || actionBusy !== null} onClick={() => void forkReading(record)} />}
+        </div>
         return <article key={key} className="rp-message rp-message-gm rp-confirmed-turn" data-rp-reading-key={key} data-rp-reading-presentation={record.ref.presentationId}>
-          <div className="rp-turn-actions rp-reading-actions"><span>{record.turn === undefined ? '这一幕' : `第 ${record.turn} 轮`}</span><button type="button" disabled={!flags.turnDetails} aria-expanded={tool?.view === 'basis' && sameRef(tool.basedOn, record.ref)} onClick={event => openTool(record, 'basis', event.currentTarget)}>本轮依据</button><button type="button" disabled={!onOpenCompanion || companionBusy !== null} title={!onOpenCompanion ? companionReason : undefined} onClick={() => void askCompanion(record)}>{companionBusy === exactKey ? '正在打开 RP 助手…' : '问 RP 助手'}</button><button type="button" aria-expanded={tool?.view === 'versions' && sameRef(tool.basedOn, record.ref)} onClick={event => openTool(record, 'versions', event.currentTarget)}>其他写法</button>{eligible && detail.state.extensions?.gm && <button type="button" disabled={editBusy} onClick={onEditPlot}>改这轮剧情</button>}{flags.forkStoryAtReading && onOpenSession && <button type="button" disabled={refreshing || actionBusy !== null} onClick={() => void forkReading(record)}>从这一幕另走</button>}</div>
-          {record.action && <div className="rp-turn-action"><span className="rp-eyebrow">{detail.card.protagonist}</span><p>{record.action}</p></div>}
-          <span className="rp-eyebrow">{record.turn === undefined ? '叙事' : `第 ${record.turn} 轮`} · 正式正文</span><div data-dsh-tavern-renderer dangerouslySetInnerHTML={{ __html: renderText(record.text) }} />
+          {record.action && <Speech player speaker={playerName}><p>{record.action}</p></Speech>}
+          <Speech speaker="叙事" time={record.createdAt} label={record.turn === undefined ? undefined : `第 ${record.turn} 轮`} actions={actions}><NarrativeBody renderer={renderer} text={record.text} character={character} /></Speech>
         </article>
-      }) : visibleLegacy.map(message => <article key={message.id} className={`rp-message rp-message-${message.role}`} data-rp-reading-key={messageKey(message)}><span className="rp-eyebrow">{message.role === 'player' ? detail.card.protagonist : '叙事'}</span>{message.role === 'player' ? <p>{message.text}</p> : <div data-dsh-tavern-renderer dangerouslySetInnerHTML={{ __html: renderText(message.text) }} />}</article>)}
-      {streamRecords.map(message => <article key={message.id} className="rp-message rp-message-gm rp-streaming-turn" data-rp-reading-key={messageKey(message)}><span className="rp-eyebrow">正在写作</span><div data-dsh-tavern-renderer dangerouslySetInnerHTML={{ __html: renderText(message.text, true) }} /></article>)}
-      {!loading && !(page ? records.length : visibleLegacy.length) && !streamRecords.length && !reader?.pendingFacts && reader?.status !== 'unavailable' && <p className="rp-note">这一页还空着。写下你的第一步。</p>}
+      }) : visibleLegacy.map(message => <article key={message.id} className={`rp-message rp-message-${message.role}`} data-rp-reading-key={messageKey(message)}><Speech player={message.role === 'player'} speaker={message.role === 'player' ? playerName : '叙事'} time={message.createdAt}>{message.role === 'player' ? <p>{message.text}</p> : <NarrativeBody renderer={renderer} text={message.text} character={character} />}</Speech></article>)}
+      {streamEntries.map(([id, text]) => <article key={id} className="rp-message rp-message-gm rp-streaming-turn" data-rp-reading-key={`message:${id}`}><Speech speaker="叙事" label="正在写作"><NarrativeBody renderer={renderer} text={text} character={character} streaming /></Speech></article>)}
+      {!loading && !(page ? records.length : visibleLegacy.length) && !streamEntries.length && !reader?.pendingFacts && reader?.status !== 'unavailable' && <p className="rp-note">这一页还空着。写下你的第一步。</p>}
       {newer && <button type="button" className="rp-reader-tail" onClick={() => { follow.current = true; viewport.current.scrollTop = viewport.current.scrollHeight; setNewer(false) }}>回到最新正文</button>}
-      <AuthorNote sessionId={sessionId} client={client} actions={flags} running={detail.session.running} />
-      <StoryTools sessionId={sessionId} client={client} running={detail.session.running} narrativeRevision={narrativeRevision} readerStatus={reader} factReviewPending={factReviewPending} onAdopt={adopted} openOwner={openOwner} hasOwnerTab={hasOwnerTab} onOpenSession={onOpenSession} />
+      {!tavern && <>
+        <AuthorNote sessionId={sessionId} client={client} actions={flags} running={detail.session.running} />
+        <StoryTools sessionId={sessionId} client={client} running={detail.session.running} narrativeRevision={narrativeRevision} readerStatus={reader} factReviewPending={factReviewPending} onAdopt={adopted} openOwner={openOwner} hasOwnerTab={hasOwnerTab} onOpenSession={onOpenSession} />
+      </>}
     </>}
   </div>{tool && <aside ref={toolPanel} tabIndex={-1} className="rp-reading-panel" role="region" aria-label="本轮阅读工具" data-rp-tool-presentation={tool.basedOn.presentationId}>
     <header><strong>{toolRecord?.turn === undefined ? '所选这一幕' : `第 ${toolRecord.turn} 轮`} · 正式正文</strong><button type="button" onClick={closeTool}>关闭阅读工具</button></header>
     {toolRecord ? <><div className="rp-turn-actions"><button type="button" disabled={!flags.turnDetails} aria-pressed={tool.view === 'basis'} onClick={() => setTool(previous => ({ ...previous, view: 'basis' }))}>本轮依据</button><button type="button" aria-pressed={tool.view === 'versions'} onClick={() => setTool(previous => ({ ...previous, view: 'versions' }))}>其他写法</button>{flags.forkStoryAtReading && onOpenSession && <button type="button" disabled={refreshing || actionBusy !== null} onClick={() => void forkReading(toolRecord)}>从这一幕另走</button>}</div>
     {tool.view === 'basis' ? <TurnBasis key={refKey(toolRecord.ref)} sessionId={sessionId} record={toolRecord} client={client} records={records} onLocate={locate} openOwner={openOwner} hasOwnerTab={hasOwnerTab} /> : <ProseVersions key={roundKey(toolRecord.ref)} sessionId={sessionId} record={toolRecord} latest={latest} eligible={latest && sameRef(latest.ref, toolRecord.ref)} disabled={detail.session.running || factReviewPending || refreshing} client={client} actions={flags} onAdopt={adopted} />}</> : <p role="status">所选正文已变化，请在阅读中重新选择这一幕。</p>}
   </aside>}{actionError && <div className="rp-reading-feedback"><p role="alert">{actionError}</p><button type="button" onClick={() => setActionError('')}>关闭提示</button></div>}</div>
-}
+})

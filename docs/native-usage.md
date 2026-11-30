@@ -1,16 +1,18 @@
 # 原生 RP Studio 使用指南
 
-RP Studio 1.4.0 面向 DSH 0.2.1-rc.3，支持通用故事、事实审批与重新生成、候选与材料、Story Kit 转移操作，参见 [组合使用指南](agent-rp-integration.md)。V6 七包组合的旧九场景回归及同次默认依赖回读、审批与两层重生五组实际功能断言均已通过；[验证记录](native-acceptance.md#v6-approval-and-regeneration)列出各次受测包、计数和发行验证边界。
+RP Studio 1.8.2 面向 DSH 0.2.2-rc.1，支持通用故事、事实审批与重新生成、候选与材料、Story Kit 转移操作，参见 [组合使用指南](agent-rp-integration.md)。V6 七包组合的旧九场景回归及同次默认依赖回读、审批与两层重生五组实际功能断言均已通过；[验证记录](native-acceptance.md#v6-approval-and-regeneration)列出各次受测包、计数和发行验证边界。
 
 ## 安装与升级
 
-宿主版本范围为 `DSH >=0.2.1-rc.3 <0.3.0-0`，当前验收使用 0.2.1-rc.3。安装包为 `dsh-rp-studio-1.4.0.tgz`，下载入口为 [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases)。完全退出 DSH 后用 `dsh plugin --profile desktop add ./dsh-rp-studio-1.4.0.tgz` 安装，再重新启动。Web 模式改为 `--profile web`，升级时安装新版本。
+宿主版本范围为 `DSH >=0.2.2-rc.1 <0.3.0-0`，本版在 0.2.2-rc.1 验收。安装包为 `dsh-rp-studio-1.8.2.tgz`，可从 [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases) 下载。完全退出 DSH 后用 `dsh plugin --profile desktop add ./dsh-rp-studio-1.8.2.tgz` 安装，再重新启动。Web 模式改为 `--profile web`，升级时安装新版本。
 
 发布包自包含，无需构建本仓库、安装 Electron、启动 Gateway 或复制 token。主 README 给出了找不到 `dsh` 命令时的 Windows 启动器路径。校验文件与安装包位于同一 Release。
 
 ## 打开工作区
 
 已有会话点击顶部 **RP**，空白会话在输入区上方找到 RP。也可通过右侧新增页签导航打开 **RP Studio**。宽度拖动、全屏和关闭由 DSH 管理，界面沿用宿主主题。
+
+桌面 Tavern 版 `1.8.2` 的布局以正文为主。顶部图标打开角色与剧情、故事档案、素材与世界书、流程与模型和助手。按 `Esc` 关闭抽屉，手上的草稿和阅读位置会保留。行动栏左侧可写下一轮作者注、看正文材料或建立分支。候选稿从叙事楼层的「其他写法」开始翻阅。
 
 | 页面 | 用途 |
 | --- | --- |
@@ -28,7 +30,7 @@ Studio 展示已有 RP 数据，不生成角色卡或补建模拟引擎。没有
 
 ## 插件如何搭配
 
-以下是 1.4 的组合版本。各项目的下载入口位于各自发布页；核对安装包版本和同一发布页的 `SHA256SUMS.txt`，将所需包安装到同一个 profile：
+当前各插件的下载链接见 [项目一览](../README.md#项目与下载)。以下版本用于复现 1.4 的历史组合验收。各项目的下载入口位于各自发布页；核对安装包版本和同一发布页的 `SHA256SUMS.txt`，将所需包安装到同一个 profile：
 
 ```powershell
 dsh plugin --profile desktop add ./dsh-rp-studio-1.4.0.tgz

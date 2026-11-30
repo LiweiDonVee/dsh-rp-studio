@@ -1,6 +1,6 @@
 {
   "name": "dsh-rp-studio",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "DSH RP 聚合工作区与独立管理助手：角色、写作预设、剧情状态与沉浸阅读",
   "license": "MIT",
   "type": "module",

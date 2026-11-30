@@ -129,7 +129,7 @@ describe('DSH RP Studio', () => {
         message: { id: 'm2', seq: 2, role: 'gm', text: '夜色降临。', createdAt: 1_723_000_001_000, status: 'complete' },
       })
     })
-    expect(screen.queryByText('LIVE')).not.toBeInTheDocument()
+    expect(screen.queryByText('正在写作')).not.toBeInTheDocument()
     expect(screen.getByText('夜色降临。')).toBeInTheDocument()
   })
 
@@ -142,11 +142,12 @@ describe('DSH RP Studio', () => {
     await waitFor(() => expect(api.session).toHaveBeenCalledTimes(2))
   })
 
-  it('marks the event stream connected and invokes rollback from the narrative header', async () => {
+  it('marks the event stream connected and invokes rollback from the action menu', async () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'D 区封锁线' })
     act(() => streamListener?.({ type: 'connected', sessionId: 'session-1' }))
-    expect(screen.getByText('LIVE')).toBeInTheDocument()
+    expect(screen.getByText('故事已同步')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '行动选项' }))
     fireEvent.click(screen.getByRole('button', { name: '回退上一轮' }))
     await waitFor(() => expect(api.rollback).toHaveBeenCalledWith('session-1'))
   })
@@ -173,6 +174,7 @@ describe('DSH RP Studio', () => {
     vi.mocked(api.session).mockResolvedValue({ ...detail, session: { ...summary, running: true } })
     render(<App />)
     await screen.findByRole('heading', { name: 'D 区封锁线' })
+    fireEvent.click(screen.getByRole('button', { name: '行动选项' }))
     expect(screen.getByRole('button', { name: '回退上一轮' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '从当前档案创建分支' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '停止当前回合' })).toBeEnabled()
@@ -183,6 +185,7 @@ describe('DSH RP Studio', () => {
   it('starts with every optional narrative method off and applies profile entries to the next turn', async () => {
     render(<App />)
     await screen.findByRole('heading', { name: 'D 区封锁线' })
+    fireEvent.click(screen.getByRole('button', { name: '打开公开状态' }))
     fireEvent.click(screen.getByRole('tab', { name: '方法' }))
 
     expect(screen.getByText('Agent runtime core')).toBeInTheDocument()
@@ -206,6 +209,7 @@ describe('DSH RP Studio', () => {
     })
     render(<App />)
     await screen.findByRole('heading', { name: 'D 区封锁线' })
+    fireEvent.click(screen.getByRole('button', { name: '打开公开状态' }))
     fireEvent.click(screen.getByRole('tab', { name: '方法' }))
     expect(screen.getByText(/叙事方法服务暂不可用/)).toBeInTheDocument()
     expect(screen.getByLabelText('玩家行动')).toBeEnabled()

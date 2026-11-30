@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from 'react'
 import { Workspace, HeaderEntry } from './Workspace.jsx'
+import { readStudioView } from './RpMenu.jsx'
 import { registerWorkspace, TAB_KIND } from './register.mjs'
 import css from './workspace.css'
 import { ACTION_SLOT, extensionEntryIds } from './workspace-navigation.mjs'
@@ -81,7 +82,7 @@ export function apply(ctx) {
       frame = requestAnimationFrame(() => {
         frame = undefined
         if (ctx.sidebarRight.mounted.getSnapshot() !== id) return
-        try { navigateView(view === 'story' ? 'story' : 'state'); cancel(); resolve() }
+        try { navigateView(readStudioView(view)); cancel(); resolve() }
         catch (error) { cancel(); reject(error) }
       })
     }

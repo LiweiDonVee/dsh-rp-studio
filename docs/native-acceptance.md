@@ -1,5 +1,17 @@
 # Native RP Studio acceptance
 
+## 1.8.2 桌面 Tavern 性能
+
+在 Windows 上用 Chromium 运行同一个原生工作区的生产 React 构建。按工作区的分页按钮载入 64 轮合成历史，每轮约 1,500 个字符，包含段落、强调和引用。用相同输入分别运行原 Tavern 界面和 1.8.2，预热后交替测量五次，表中耗时为各阶段同步 UI 更新的中位数。
+
+| 操作 | 调优前 → 调优后 | 历史正文解析次数 |
+| --- | ---: | ---: |
+| 连续输入 24 个字符 | 692.0 → 3.0 ms | 1,536 → 0 |
+| 剧情抽屉打开再关闭三次 | 190.1 → 14.2 ms | 384 → 0 |
+| 逐次追加 32 个正文片段 | 920.5 → 39.0 ms | 2,112 → 0 |
+
+基准检查了 64 轮仍在、草稿仍在、最后一个片段可见。模型和网络耗时不计入测量。隔离宿主回归另用 DSH 0.2.2-rc.1 和进程内测试模型验证安装包、发送行动、正文完成、抽屉焦点、窄栏、全屏和故事导航。
+
 ## RP Studio 1.4 / DSH 0.2.1-rc.3 — V6, 2026-10-27
 
 The V6 nine-scenario native regression passed on the official DSH **0.2.1-rc.3** host: **9/9 scenarios, `fullChain.status: passed`, `finalAcceptance: true`**. The unchanged strict gate recorded **zero console/page errors and zero HTTP errors** in all five process segments. The subsequent public defaults readback passed against the **same run and two homes**, with **zero model requests in both readback processes**.

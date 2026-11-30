@@ -23,6 +23,17 @@ export class StudioPage {
     await expect(this.page.getByRole('dialog', { name: '公开状态' })).toBeVisible()
   }
 
+  async chooseAction(name: string): Promise<void> {
+    await this.page.getByRole('button', { name: '行动选项' }).click()
+    await this.page.getByRole('button', { name, exact: true }).click()
+  }
+
+  async expectCheckpoints(count: number): Promise<void> {
+    await this.openInspector()
+    await expect(this.page.getByText(`${count} 个关键快照`)).toBeVisible()
+    await this.page.getByRole('button', { name: '关闭公开状态' }).click()
+  }
+
   async expectNoHorizontalOverflow(): Promise<void> {
     const dimensions = await this.page.evaluate(() => ({
       viewport: window.innerWidth,

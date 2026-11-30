@@ -1,13 +1,13 @@
 # DSH RP Studio
 
-RP Studio 1.6.0 是面向 DSH 0.2.2-rc.1 的原生角色扮演工作区。在会话顶部或空白会话点击 `RP ▾`，从菜单打开故事页面、各插件的完整管理页或独立 RP 助手。支持宿主的拖动宽度、全屏和关闭操作。
+RP Studio `1.8.2` 是面向 DSH 0.2.2-rc.1 的桌面角色扮演工作区。在会话顶部或空白会话点击 `RP ▾ → 沉浸阅读`。工作区从顶部打开抽屉，在中央浏览玩家与叙事楼层，在底部输入行动。支持宿主的拖动宽度和全屏操作。
 
 - 角色与剧情：通用 GM 的当前场景与事实，以及旧预设的关系、任务、物品和记忆。
-- 沉浸阅读：先展开最近八轮，向前加载保留当前位置。每轮可查阅冻结依据、比较其他写法，也可以保存下一轮作者注。事实审批和事实修订有独立入口。
+- 沉浸阅读：先展开最近八轮，向前加载保留当前位置。每轮可查阅冻结依据或比较其他写法。行动栏左侧可打开下一轮作者注、回退与分支。事实待审时会在正文上方打开审批。
 - 开始新故事：用 Story Kit 选择保存的角色与玩家身份版本，试读备选开场，审阅初始场景、资料与写作预设后启动。
 - 故事档案：旧预设故事导航、阅读稿和完整存档操作。
 
-进入回合下方的「本轮依据」，可查该轮公开事实变化、选中的资料版本、历史引用和已记录的阶段模型。「问 RP 助手」将这个回合放进独立草稿，发送后由助手只读查阅。「其他写法」可直接比较已保存的候选。点击「生成候选稿」才会调用 Writer，点击「明确采用」才会替换正式正文。候选采用沿用原回合的事实。
+使用叙事楼层旁的「本轮依据」，可查该轮公开事实变化、选中的资料版本、历史引用和已记录的阶段模型。「问 RP 助手」将这个回合放进独立草稿，发送后由助手只读查阅。「其他写法」用箭头翻阅已保存候选。点击「生成候选稿」调用 Writer，点击「明确采用」替换正式正文。候选采用沿用原回合的事实。
 
 可与独立的 [RP 最后一步 0.4](https://github.com/LiweiDonVee/dsh-rp-last-step) 联用：读取已确认的有效正文并接收原生正文流，候选采用不会重复事实结算。失败重试可能包含一次主模型受限调度及一次正文请求，沿用原冻结材料。旧故事及普通预设保留原有阅读方式。[Loop Studio 0.1](https://github.com/LiweiDonVee/dsh-loop-studio) 配置各阶段的实际模型。
 
@@ -23,10 +23,10 @@ RP Studio 1.6.0 是面向 DSH 0.2.2-rc.1 的原生角色扮演工作区。在会
 
 “继续审批结算”和“继续候选结算”均不调用模型，也不自动写作；结算完成后明确点击“继续已批准事实的写作”。完整步骤见[审批与重新生成用法](https://github.com/LiweiDonVee/dsh-rp-studio/blob/main/docs/agent-rp-integration.md#事实审批与两层重新生成)。
 
-将 `dsh-rp-studio-1.6.0.tgz` 放到当前目录。先完全退出 dsh，再在终端执行：
+将 `dsh-rp-studio-1.8.2.tgz` 放到当前目录。完全退出 DSH 后，从该目录运行以下命令。
 
 ```powershell
-dsh plugin --profile desktop add ./dsh-rp-studio-1.6.0.tgz
+dsh plugin --profile desktop add ./dsh-rp-studio-1.8.2.tgz
 ```
 
 Web 模式请把 `desktop` 改为 `web`。重新打开 dsh，进入任一会话，点击会话顶部的 RP 按钮。新故事沿用 dsh 自己的模型、权限审批和登录状态。
@@ -37,7 +37,7 @@ Windows 找不到 `dsh` 命令时，可使用默认官方启动器：
 
 ```powershell
 $dshCli = Join-Path $env:LOCALAPPDATA 'Programs/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd'
-& $dshCli plugin --profile desktop add ./dsh-rp-studio-1.6.0.tgz
+& $dshCli plugin --profile desktop add ./dsh-rp-studio-1.8.2.tgz
 ```
 
 安装时核对随包的 SHA256SUMS。完整使用、角色预设和插件搭配见 [原生指南](https://github.com/LiweiDonVee/dsh-rp-studio/blob/main/docs/native-usage.md)。
@@ -66,4 +66,4 @@ TGZ 安装和外部目录的 `link:` 安装均受支持。发行包将宿主供�
 
 ## 验证
 
-`pnpm plugin:test` 运行宿主契约测试。`pnpm plugin:smoke` 使用官方 dsh 启动器及全新的 `.runtime/native-smoke-*` home，安装打包产物、创建合成 RP 预设和会话，并验证入口、全屏、档案导航、窄窗口与关闭重开。它不发送模型 prompt，也不读取现有用户会话。需要 Playwright Chromium（`pnpm exec playwright install chromium`）；可通过 `DSH_BIN` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定启动器及浏览器。测试截图位于 `.runtime/evidence/`。
+`pnpm plugin:test` 运行宿主契约测试。`pnpm plugin:smoke` 使用官方 DSH 启动器及全新的 `.runtime/native-smoke-*` home 安装打包产物，创建合成故事并通过进程内测试模型验证发送行动和正文显示。测试覆盖全屏、窄窗口、草稿保留、档案导航与关闭重开。需要 Playwright Chromium，也可通过 `DSH_BIN` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定启动器及浏览器。截图位于 `.runtime/evidence/`。
