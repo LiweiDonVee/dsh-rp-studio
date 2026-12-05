@@ -10,19 +10,34 @@ DSH 内置角色扮演工作区。桌面 Tavern 版 `1.8.2` 已在 **DSH 0.2.2-r
 
 V6 七包组合已在官方 rc.3 隔离环境完成旧九场景回归及同次默认依赖回读；审批与两层重新生成的五组实际功能断言全部通过。受测包、模型计数与发行验证边界见[历史 V6 原生证据](docs/native-acceptance.md#v6-approval-and-regeneration)。
 
+## DSH 0.2.2-rc.5 兼容性
+
+以下检查使用官方 Windows DSH 安装包内的引擎，在隔离的 Web 配置中完成。
+
+| 组件 | 安装包 | rc.5 验证 |
+| --- | --- | --- |
+| RP Studio | [1.8.2](https://github.com/LiweiDonVee/dsh-rp-studio/releases/tag/v1.8.2) | 取 GitHub 下载包单独安装，实测发送行动、显示回应、故事档案导航及重开阅读面板。 |
+| RP Database | [0.3.3](https://github.com/LiweiDonVee/dsh-rp-database/releases/tag/v0.3.3) | 在组合测试中写入并读回事实，重复提交只落一条。 |
+| RP GM | [0.2.5](https://github.com/LiweiDonVee/dsh-rp-gm/releases/tag/v0.2.5) | 在组合测试中通过宿主实际调用工具、提交剧情事实并交给写作阶段。 |
+| Story Kit | [0.2.4](https://github.com/LiweiDonVee/dsh-rp-story-kit/releases/tag/v0.2.4) | 在组合测试中导入合成角色资料、创建玩家身份并启动故事。 |
+| Loop Studio | [0.2.1](https://github.com/LiweiDonVee/dsh-loop-studio/releases/tag/v0.2.1) | 读写 RP 会话的阶段模型策略，并观察独立写作阶段使用已选模型。 |
+| RP Dice | 公开安装包待确认 | 隔离组合中的 0.2.0 可从 GM 预设投骰，普通预设不暴露骰子工具。 |
+
+Database、GM、Story Kit 和 Loop Studio 的公开下载包均已核对 SHA-256，与组合测试里各自受测的包一致。RP Studio 的独立复测使用了合成故事和本地测试模型。Context、Last Step 和 References 的版本及联动验收见各自项目。使用多插件联动时，将所需包安装到同一 DSH profile，并按各发布页核对版本。
+
 ## 项目与下载
 
 | 独立项目 | 职责 | 版本与发布页 |
 | --- | --- | --- |
 | **RP Studio（本仓库）** | 故事工作区、七包聚合入口与 RP 管理助手 | 1.8.2 · [发布页](https://github.com/LiweiDonVee/dsh-rp-studio/releases) |
-| [Loop Studio](https://github.com/LiweiDonVee/dsh-loop-studio) | 通用执行图、节点模型选择 | 0.1.2 · [Releases](https://github.com/LiweiDonVee/dsh-loop-studio/releases) |
+| [Loop Studio](https://github.com/LiweiDonVee/dsh-loop-studio) | 通用执行图、阶段模型选择 | 0.2.1 · [Releases](https://github.com/LiweiDonVee/dsh-loop-studio/releases/tag/v0.2.1) |
 | [RP 最后一步](https://github.com/LiweiDonVee/dsh-rp-last-step) | ST 预设迁移、模块热组装、最终正文 | 0.4.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-last-step/releases) |
-| [RP Database](https://github.com/LiweiDonVee/dsh-rp-database) | 资料条目、来源版本、会话覆盖与检索 | 0.3.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-database/releases) |
+| [RP Database](https://github.com/LiweiDonVee/dsh-rp-database) | 资料条目、来源版本、会话覆盖与检索 | 0.3.3 · [Releases](https://github.com/LiweiDonVee/dsh-rp-database/releases/tag/v0.3.3) |
 | [RP Context](https://github.com/LiweiDonVee/dsh-rp-context) | 中间 GM 选材、历史摘要与主动展开/折叠 | 0.3.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-context/releases) |
-| [RP GM](https://github.com/LiweiDonVee/dsh-rp-gm) | 通用故事开局、事实审批与合法前缀分支 | 0.2.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-gm/releases) |
-| [Story Kit](https://github.com/LiweiDonVee/dsh-rp-story-kit) | 角色与身份、开场、内容包与精确存档 | 0.2.2 · [Releases](https://github.com/LiweiDonVee/dsh-rp-story-kit/releases) |
+| [RP GM](https://github.com/LiweiDonVee/dsh-rp-gm) | 通用故事开局、事实审批与合法前缀分支 | 0.2.5 · [Releases](https://github.com/LiweiDonVee/dsh-rp-gm/releases/tag/v0.2.5) |
+| [Story Kit](https://github.com/LiweiDonVee/dsh-rp-story-kit) | 角色与身份、开场、内容包与精确存档 | 0.2.4 · [Releases](https://github.com/LiweiDonVee/dsh-rp-story-kit/releases/tag/v0.2.4) |
 
-DSH 0.2.2-rc.1 的完整组合使用上表各最低版本；存档恢复仍使用 Story Kit 的 schema 1，并由所属 owner 验证依赖与分支前缀。
+上表列出各项目的公开发行入口。安装组合时，参考各发布页上对应宿主的版本和验证范围。存档恢复使用 Story Kit 的 schema 1，并由所属项目验证依赖与分支前缀。
 
 这些项目可独立安装；需要组合联动时，把所需包安装到同一个 DSH profile。新插件的主仓库、独立构建和问题跟踪位于上表对应项目。本仓库保留 `packages/loop-plugin`、`packages/rp-last-step` 和迁移 skill 的历史集成快照；后续开发、当前验收与正式发布以独立仓库为准。
 
